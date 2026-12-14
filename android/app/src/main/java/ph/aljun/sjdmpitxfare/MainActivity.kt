@@ -122,6 +122,24 @@ class MainActivity : Activity() {
 
     inner class OfflineTagalogVoice {
         @JavascriptInterface
+        fun speak(text: String): String {
+            if (!ttsReady) return "LOADING"
+            if (!offlineFilipinoReady) return "NO_OFFLINE_FILIPINO_VOICE"
+            runOnUiThread {
+                val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, "sjdm-tagalog-${System.currentTimeMillis()}")
+            }
+            return "OK"
+        }
+
+        @JavascriptInterface
+        fun status(): String = when {
+            !ttsReady -> "LOADING"
+            offlineFilipinoReady -> "READY"
+            else -> "NO_OFFLINE_FILIPINO_VOICE"
+        }
+
+        @JavascriptInterface
         fun createHomeShortcut(imageDataUrl: String): String {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "UNSUPPORTED"
             return try {
