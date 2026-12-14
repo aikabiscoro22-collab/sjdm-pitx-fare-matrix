@@ -1,6 +1,12 @@
 package ph.aljun.sjdmpitxfare
 
 import android.app.Activity
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.util.Base64
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -116,21 +122,35 @@ class MainActivity : Activity() {
 
     inner class OfflineTagalogVoice {
         @JavascriptInterface
-        fun speak(text: String): String {
-            if (!ttsReady) return "LOADING"
-            if (!offlineFilipinoReady) return "NO_OFFLINE_FILIPINO_VOICE"
-            runOnUiThread {
-                val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, "sjdm-tagalog-${System.currentTimeMillis()}")
+        fun createHomeShortcut(imageDataUrl: String): String {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "UNSUPPORTED"
+            return try {
+                val encoded = imageDataUrl.substringAfter(",", "")
+                if (encoded.isBlank()) return "INVALID_IMAGE"
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return "INVALID_IMAGE"
+                runOnUiThread {
+                    try {
+                        val manager = getSystemService(ShortcutManager::class.java)
+                        if (manager != null && manager.isRequestPinShortcutSupported) {
+                            val launchIntent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                                action = Intent.ACTION_MAIN
+                                addCategory(Intent.CATEGORY_LAUNCHER)
+                            }
+                            val shortcut = ShortcutInfo.Builder(this@MainActivity, "sjdm-fare-matrix-custom")
+                                .setShortLabel("SJDM Fare Matrix")
+                                .setLongLabel("SJDM-PITX Fare Matrix")
+                                .setIcon(Icon.createWithAdaptiveBitmap(bitmap))
+                                .setIntent(launchIntent)
+                                .build()
+                            manager.requestPinShortcut(shortcut, null)
+                        }
+                    } catch (_: Exception) { }
+                }
+                "REQUESTED"
+            } catch (_: Exception) {
+                "ERROR"
             }
-            return "OK"
-        }
-
-        @JavascriptInterface
-        fun status(): String = when {
-            !ttsReady -> "LOADING"
-            offlineFilipinoReady -> "READY"
-            else -> "NO_OFFLINE_FILIPINO_VOICE"
         }
     }
 
